@@ -1,0 +1,10 @@
+.git
+.DS_Store
+node_modules
+npm-debug.log
+docker-compose*.yml
+mnt
+uploads
+backend/uploads
+backend/previews
+backend/.env

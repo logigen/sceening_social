@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Скрининг — Все видео</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html" class="nav-logo">■ Скрининг</a>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link">Главная</a>
+    <a href="browse.html" class="nav-link active">Все видео</a>
+  </div>
+  <div class="nav-search">
+    <input class="nav-search-input" id="nav-search-input" type="text" placeholder="Поиск видео..." onkeydown="navSearch(event)"/>
+    <button class="nav-search-btn" onclick="navSearch()">⌕</button>
+  </div>
+  <div class="nav-auth" id="nav-auth-area"></div>
+</nav>
+
+<div class="browse-toolbar">
+  <div class="browse-left">
+    <span class="toolbar-label">Все видео</span>
+    <span class="toolbar-sep">|</span>
+    <span class="green" id="browse-count">0 всего</span>
+  </div>
+  <div class="browse-right">
+    <input type="text" id="search-input" placeholder="Фильтр по названию..." class="search-input" oninput="filterVideos()"/>
+    <button class="btn-tiny active" id="btn-grid" onclick="setView('grid')">⊞ Сетка</button>
+    <button class="btn-tiny" id="btn-list" onclick="setView('list')">≡ Список</button>
+    <select class="sort-select" onchange="sortVideos(this.value)">
+      <option value="date">По дате ▼</option>
+      <option value="views">По просмотрам ▼</option>
+      <option value="title">По названию А–Я</option>
+    </select>
+  </div>
+</div>
+
+<div class="panel browse-panel" id="view-grid" style="margin-bottom:16px;">
+  <div class="card-grid" id="browse-grid"></div>
+  <div class="grid-footer" id="browse-footer"></div>
+</div>
+
+<div class="panel browse-panel" id="view-list" style="display:none;margin-bottom:16px;">
+  <table class="video-table">
+    <thead>
+      <tr>
+        <th>Превью</th><th>Название</th><th>Длит.</th>
+        <th>Просмотры</th><th>Загружено</th><th>Действие</th>
+      </tr>
+    </thead>
+    <tbody id="browse-list-body"></tbody>
+  </table>
+  <div class="table-footer" id="browse-list-footer"></div>
+</div>
+
+<div class="modal-overlay" id="modal-login">
+  <div class="modal-box">
+    <div class="modal-title">— Вход —</div>
+    <div class="modal-field"><label>Email</label><input type="email" id="login-email" placeholder="you@example.com"/></div>
+    <div class="modal-field"><label>Пароль</label><input type="password" id="login-pass" placeholder="••••••••"/></div>
+    <div class="modal-error" id="login-error"></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('login')">Отмена</button>
+      <button class="btn-green" onclick="doLogin()">Войти →</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-register">
+  <div class="modal-box">
+    <div class="modal-title">— Регистрация —</div>
+    <div class="modal-field"><label>Имя</label><input type="text" id="reg-name" placeholder="Ваше имя"/></div>
+    <div class="modal-field"><label>Email</label><input type="email" id="reg-email" placeholder="you@example.com"/></div>
+    <div class="modal-field"><label>Пароль</label><input type="password" id="reg-pass" placeholder="••••••••"/></div>
+    <div class="modal-error" id="reg-error"></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('register')">Отмена</button>
+      <button class="btn-green" onclick="doRegister()">Зарегистрироваться →</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="auth.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

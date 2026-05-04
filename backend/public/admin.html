@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Скрининг — Админ</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html" class="nav-logo">■ Скрининг</a>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link">Главная</a>
+    <a href="browse.html" class="nav-link">Все видео</a>
+    <a href="admin.html" class="nav-link active admin-link">⚙ Админ</a>
+  </div>
+  <div class="nav-auth" id="nav-auth-area"></div>
+</nav>
+
+<div class="admin-tabs">
+  <button class="admin-tab active" data-tab="videos" onclick="showAdminTab('videos')">Видео</button>
+  <button class="admin-tab" data-tab="users"  onclick="showAdminTab('users')">Пользователи</button>
+  <button class="admin-tab" data-tab="reports" onclick="showAdminTab('reports')">Жалобы</button>
+  <button class="admin-tab" data-tab="stats"  onclick="showAdminTab('stats')">Статистика</button>
+</div>
+
+<div class="admin-panel">
+
+  <!-- ВИДЕО -->
+  <div class="admin-section active" id="admin-videos">
+    <div class="admin-bar">
+      <span class="admin-bar-title">Управление видео &nbsp;<span id="admin-videos-count" class="green"></span></span>
+      <input type="text" id="admin-search-videos" class="search-input" placeholder="Поиск по названию..." oninput="loadAdminVideos()"/>
+    </div>
+    <table class="video-table">
+      <thead>
+        <tr>
+          <th>Превью</th><th>Название</th><th>Автор</th>
+          <th>Просмотры</th><th>Загружено</th><th>Действия</th>
+        </tr>
+      </thead>
+      <tbody id="admin-videos-body"></tbody>
+    </table>
+  </div>
+
+  <!-- ПОЛЬЗОВАТЕЛИ -->
+  <div class="admin-section" id="admin-users">
+    <div class="admin-bar">
+      <span class="admin-bar-title">Пользователи</span>
+    </div>
+    <table class="video-table">
+      <thead>
+        <tr>
+          <th>Имя</th><th>Email</th><th>Регистрация</th>
+          <th>Видео</th><th>Роль</th>
+        </tr>
+      </thead>
+      <tbody id="admin-users-body"></tbody>
+    </table>
+  </div>
+
+  <!-- ЖАЛОБЫ -->
+  <div class="admin-section" id="admin-reports">
+    <div class="admin-bar">
+      <span class="admin-bar-title">Жалобы &nbsp;<span id="admin-reports-count" class="green"></span></span>
+    </div>
+    <table class="video-table">
+      <thead>
+        <tr>
+          <th>Видео</th><th>От кого</th><th>Причина</th>
+          <th>Комментарий</th><th>Дата</th><th>Статус</th><th>Действия</th>
+        </tr>
+      </thead>
+      <tbody id="admin-reports-body"></tbody>
+    </table>
+  </div>
+
+  <!-- СТАТИСТИКА -->
+  <div class="admin-section" id="admin-stats">
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div class="stat-card-label">Пользователей</div>
+        <div class="stat-card-value" id="stat-users">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label">Видео</div>
+        <div class="stat-card-value" id="stat-videos">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label">Просмотры</div>
+        <div class="stat-card-value" id="stat-views">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label">Лайки</div>
+        <div class="stat-card-value" id="stat-likes">—</div>
+      </div>
+    </div>
+    <div class="admin-bar" style="margin-top:0;border-top:1px solid var(--border-light);">
+      <span class="admin-bar-title">Топ-5 видео по просмотрам</span>
+    </div>
+    <table class="video-table">
+      <thead>
+        <tr><th>#</th><th>Название</th><th>Автор</th><th>Просмотры</th></tr>
+      </thead>
+      <tbody id="admin-topvideos-body"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- МОДАЛКИ -->
+<div class="modal-overlay" id="modal-edit">
+  <div class="modal-box">
+    <div class="modal-title">— Редактировать видео —</div>
+    <div class="modal-field"><label>Название</label><input type="text" id="edit-title" placeholder="Название"/></div>
+    <div class="modal-field"><label>Описание</label><textarea id="edit-desc" placeholder="Описание..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('edit')">Отмена</button>
+      <button class="btn-green" onclick="saveEdit()">Сохранить →</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-login">
+  <div class="modal-box">
+    <div class="modal-title">— Вход —</div>
+    <div class="modal-field"><label>Email</label><input type="email" id="login-email" placeholder="you@example.com"/></div>
+    <div class="modal-field"><label>Пароль</label><input type="password" id="login-pass" placeholder="••••••••"/></div>
+    <div class="modal-error" id="login-error"></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('login')">Отмена</button>
+      <button class="btn-green" onclick="doLogin()">Войти →</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="modal-change-preview">
+  <div class="modal-box">
+    <div class="modal-title">— Сменить превью —</div>
+    <div style="padding:14px 18px 6px;">
+      <img id="change-preview-img" src="" alt="" style="display:none;width:100%;max-height:180px;object-fit:contain;border:1px solid var(--border-light);margin-bottom:10px;background:#111;"/>
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px;">Выберите изображение или видео (захватим кадр автоматически)</div>
+      <button class="btn-outline" style="width:100%;" onclick="selectPreviewFile()">Выбрать файл...</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('change-preview')">Отмена</button>
+      <button class="btn-green" onclick="saveChangePreview()">Сохранить →</button>
+    </div>
+  </div>
+</div>
+
+<script src="auth.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
