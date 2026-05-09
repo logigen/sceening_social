@@ -10,6 +10,7 @@ var state = {
   deletingCommentId: null,
   telegramLoginRequestId: null,
   telegramLoginPollTimer: null,
+  uploadInProgress: false,
 };
 
 document.addEventListener('DOMContentLoaded', async function () {
@@ -362,6 +363,59 @@ function valueOf(id) {
   return el ? el.value || '' : '';
 }
 
+function setUploadBusy(isBusy, label) {
+  state.uploadInProgress = !!isBusy;
+
+  var btn = document.getElementById('upload-btn');
+  if (btn) {
+    btn.disabled = !!isBusy;
+    btn.textContent = isBusy ? (label || 'Загрузка...') : '▲ Загрузить';
+  }
+
+  var fileInput = document.getElementById('vid-file');
+  var titleInput = document.getElementById('vid-title');
+  var descInput = document.getElementById('vid-desc');
+  if (fileInput) fileInput.disabled = !!isBusy;
+  if (titleInput) titleInput.disabled = !!isBusy;
+  if (descInput) descInput.disabled = !!isBusy;
+}
+
+function setUploadProgress(percent, statusText, isError) {
+  var area = document.getElementById('upload-progress');
+  var fill = document.getElementById('progress-fill');
+  var pct = document.getElementById('progress-pct');
+  var status = document.getElementById('progress-status');
+  var fileName = document.getElementById('progress-filename');
+  var fileInput = document.getElementById('vid-file');
+  var file = fileInput && fileInput.files ? fileInput.files[0] : null;
+
+  if (area) area.style.display = '';
+  if (fileName) fileName.textContent = file ? file.name : 'Видео';
+  if (fill) fill.style.width = Math.max(0, Math.min(100, percent || 0)) + '%';
+  if (pct) pct.textContent = Math.round(percent || 0) + '%';
+  if (status) {
+    status.textContent = statusText || '';
+    status.className = 'progress-status' + (isError ? ' error' : '');
+  }
+}
+
+function resetUploadProgress() {
+  var area = document.getElementById('upload-progress');
+  var fill = document.getElementById('progress-fill');
+  var pct = document.getElementById('progress-pct');
+  var status = document.getElementById('progress-status');
+  var fileName = document.getElementById('progress-filename');
+
+  if (area) area.style.display = 'none';
+  if (fill) fill.style.width = '0%';
+  if (pct) pct.textContent = '0%';
+  if (status) {
+    status.textContent = 'Подготовка...';
+    status.className = 'progress-status';
+  }
+  if (fileName) fileName.textContent = '';
+}
+
 function getQuery(name) {
   return new URLSearchParams(location.search).get(name) || '';
 }
@@ -673,11 +727,18 @@ async function loadAdminUsers() {
 
   var res = await API.req('GET', '/admin/users');
   if (!res.ok) {
-    body.innerHTML = '<tr><td colspan="5">Не удалось загрузить пользователей</td></tr>';
+    body.innerHTML = '<tr><td colspan="6">Не удалось загрузить пользователей</td></tr>';
     return;
   }
 
   body.innerHTML = res.users.map(function (user) {
+    var actions = '';
+    if (Auth.getCurrentUser() && Auth.getCurrentUser().id !== user.id) {
+      actions =
+        '<button class="btn-tiny" onclick="renameUser(\'' + user.id + '\', \'' + escJs(user.name) + '\')">Переименовать</button>' +
+        '<button class="btn-tiny danger" onclick="deleteUserAccount(\'' + user.id + '\', \'' + escJs(user.name) + '\')">Удалить</button>';
+    }
+
     return (
       '<tr>' +
         '<td>' + escHtml(user.name) + '</td>' +
@@ -685,9 +746,44 @@ async function loadAdminUsers() {
         '<td>' + fmtDate(user.created_at) + '</td>' +
         '<td>' + (parseInt(user.video_count, 10) || 0) + '</td>' +
         '<td>' + (user.is_admin ? 'Админ' : 'Пользователь') + '</td>' +
+        '<td class="admin-actions-cell">' + actions + '</td>' +
       '</tr>'
     );
   }).join('');
+}
+
+async function renameUser(userId, currentName) {
+  var nextName = window.prompt('Новое имя пользователя:', currentName || '');
+  if (nextName === null) return;
+
+  nextName = nextName.trim();
+  if (!nextName) {
+    showToast('Имя не может быть пустым', 'error');
+    return;
+  }
+
+  var res = await API.req('PATCH', '/admin/users/' + userId + '/name', { name: nextName });
+  if (!res.ok) {
+    showToast(res.msg || 'Не удалось переименовать пользователя', 'error');
+    return;
+  }
+
+  showToast('Имя пользователя обновлено');
+  await loadAdminUsers();
+}
+
+async function deleteUserAccount(userId, userName) {
+  var ok = window.confirm('Удалить пользователя "' + (userName || 'без имени') + '"?');
+  if (!ok) return;
+
+  var res = await API.req('DELETE', '/admin/users/' + userId);
+  if (!res.ok) {
+    showToast(res.msg || 'Не удалось удалить пользователя', 'error');
+    return;
+  }
+
+  showToast('Пользователь удалён');
+  await loadAdminUsers();
 }
 
 async function loadAdminReports() {
@@ -1142,6 +1238,11 @@ async function onFileChange(input) {
 }
 
 async function handleUpload() {
+  if (state.uploadInProgress) {
+    showToast('Загрузка уже идёт, дождитесь завершения', 'error');
+    return;
+  }
+
   if (!Auth.isLoggedIn()) {
     showToast('Сначала войдите в аккаунт', 'error');
     openModal('login');
@@ -1164,18 +1265,43 @@ async function handleUpload() {
   data.append('file', file);
   if (_previewDataUrl) data.append('preview', _previewDataUrl);
 
-  var res = await API.req('POST', '/videos', data, true);
-  if (!res.ok) {
-    showToast(res.msg || 'Ошибка загрузки', 'error');
-    return;
-  }
+  setUploadBusy(true, 'Отправка...');
+  setUploadProgress(0, 'Начинаем загрузку файла...');
 
-  setValue('vid-title', '');
-  setValue('vid-desc', '');
-  if (fileInput) fileInput.value = '';
-  _previewDataUrl = null;
-  showToast('Видео загружено');
-  await renderHomeGrid();
+  try {
+    var res = await API.upload('/videos', data, {
+      onProgress: function (loaded, total) {
+        var percent = total > 0 ? (loaded / total) * 100 : 0;
+        var loadedMb = (loaded / 1024 / 1024).toFixed(1);
+        var totalMb = (total / 1024 / 1024).toFixed(1);
+        setUploadProgress(percent, 'Отправлено ' + loadedMb + ' МБ из ' + totalMb + ' МБ');
+
+        if (percent >= 100) {
+          setUploadBusy(true, 'Обработка...');
+          setUploadProgress(100, 'Файл загружен, сервер обрабатывает видео...');
+        }
+      }
+    });
+
+    if (!res.ok) {
+      setUploadProgress(100, res.msg || 'Ошибка загрузки', true);
+      showToast(res.msg || 'Ошибка загрузки', 'error');
+      return;
+    }
+
+    setUploadProgress(100, 'Видео обработано и опубликовано');
+    setValue('vid-title', '');
+    setValue('vid-desc', '');
+    if (fileInput) fileInput.value = '';
+    _previewDataUrl = null;
+    showToast('Видео загружено');
+    await renderHomeGrid();
+    setTimeout(function () {
+      resetUploadProgress();
+    }, 1600);
+  } finally {
+    setUploadBusy(false);
+  }
 }
 
 function openChangePreview(videoId) {

@@ -2,15 +2,21 @@
 
 set -euo pipefail
 
-PROJECT_DIR="${1:-/var/www/screening_social}"
+PROJECT_DIR="${1:-$PWD}"
 BRANCH="${2:-main}"
 
 cd "$PROJECT_DIR"
 
-git fetch origin
-git checkout "$BRANCH"
-git pull origin "$BRANCH"
+if [ -d .git ]; then
+  git fetch origin
+  git checkout "$BRANCH"
+  git pull origin "$BRANCH"
+fi
 
-docker compose --env-file .env.production -f docker-compose.prod.yml up --build -d
+if groups | grep -q '\bdocker\b'; then
+  docker compose --env-file .env.production -f docker-compose.prod.yml up --build -d
+else
+  sudo docker compose --env-file .env.production -f docker-compose.prod.yml up --build -d
+fi
 
 echo "Update completed."

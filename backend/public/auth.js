@@ -7,6 +7,30 @@ var API = (function () {
   function getToken() { return localStorage.getItem('scr_token') || null; }
   function setToken(t) { t ? localStorage.setItem('scr_token', t) : localStorage.removeItem('scr_token'); }
 
+  function parseResponsePayload(xhr) {
+    var text = xhr.responseText || '';
+    var data = {};
+
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        return {
+          ok: false,
+          status: xhr.status || 0,
+          msg: xhr.status >= 200 && xhr.status < 300
+            ? 'Сервер вернул неожиданный ответ'
+            : 'Ошибка сервера (' + (xhr.status || 0) + ')',
+        };
+      }
+    }
+
+    if (typeof data.ok === 'undefined') data.ok = xhr.status >= 200 && xhr.status < 300;
+    if (!data.ok && !data.msg) data.msg = 'Ошибка сервера (' + (xhr.status || 0) + ')';
+    data.status = xhr.status || 0;
+    return data;
+  }
+
   async function req(method, url, body, isFormData) {
     var opts = { method: method, headers: {} };
     var token = getToken();
@@ -20,32 +44,47 @@ var API = (function () {
     try {
       var res = await fetch(base + url, opts);
       var text = await res.text();
-      var data = {};
-
-      if (text) {
-        try {
-          data = JSON.parse(text);
-        } catch (e) {
-          return {
-            ok: false,
-            status: res.status,
-            msg: res.ok
-              ? 'Сервер вернул неожиданный ответ'
-              : 'Ошибка сервера (' + res.status + ')',
-          };
-        }
-      }
-
-      if (typeof data.ok === 'undefined') data.ok = res.ok;
-      if (!res.ok && !data.msg) data.msg = 'Ошибка сервера (' + res.status + ')';
-      data.status = res.status;
-      return data;
+      return parseResponsePayload({
+        status: res.status,
+        responseText: text,
+      });
     } catch (e) {
       return { ok: false, msg: 'Нет соединения с сервером' };
     }
   }
 
-  return { req, getToken, setToken, base };
+  function upload(url, formData, handlers) {
+    handlers = handlers || {};
+
+    return new Promise(function (resolve) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', base + url, true);
+
+      var token = getToken();
+      if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+
+      xhr.upload.onprogress = function (event) {
+        if (!event.lengthComputable) return;
+        if (handlers.onProgress) handlers.onProgress(event.loaded, event.total);
+      };
+
+      xhr.onload = function () {
+        resolve(parseResponsePayload(xhr));
+      };
+
+      xhr.onerror = function () {
+        resolve({ ok: false, status: xhr.status || 0, msg: 'Нет соединения с сервером' });
+      };
+
+      xhr.onabort = function () {
+        resolve({ ok: false, status: 0, msg: 'Загрузка была прервана' });
+      };
+
+      xhr.send(formData);
+    });
+  }
+
+  return { req, upload, getToken, setToken, base };
 })();
 
 var Auth = (function () {

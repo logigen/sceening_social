@@ -3,6 +3,7 @@ const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const db = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { validateDisplayName } = require('../utils/moderation');
 
 const TELEGRAM_LOGIN_TTL_MINUTES = parseInt(process.env.TELEGRAM_LOGIN_TTL_MINUTES || '10', 10);
 
@@ -47,6 +48,11 @@ router.post('/register', async (req, res) => {
     return res.status(400).json({ ok: false, msg: 'Некорректный email' });
   }
 
+  const checkedName = validateDisplayName(name);
+  if (!checkedName.ok) {
+    return res.status(400).json({ ok: false, msg: checkedName.msg });
+  }
+
   try {
     const exists = await db.query('SELECT id FROM users WHERE email = $1', [email.trim().toLowerCase()]);
     if (exists.rows.length) {
@@ -59,7 +65,7 @@ router.post('/register', async (req, res) => {
       `INSERT INTO users (name, email, password_hash)
        VALUES ($1, $2, $3)
        RETURNING id, name, email, created_at`,
-      [name.trim(), email.trim().toLowerCase(), hash]
+      [checkedName.value, email.trim().toLowerCase(), hash]
     );
 
     const user = userResult.rows[0];

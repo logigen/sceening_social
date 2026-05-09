@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const db     = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { validateDisplayName } = require('../utils/moderation');
 
 function requireAdmin(req, res, next) {
   if (!req.user || !req.user.is_admin)
@@ -31,6 +32,51 @@ router.patch('/users/:id', requireAuth, requireAdmin, async (req, res) => {
     res.json({ ok: true });
   } catch(e) {
     console.error('PATCH /admin/users/:id:', e.message);
+    res.status(500).json({ ok: false, msg: 'Ошибка сервера' });
+  }
+});
+
+router.patch('/users/:id/name', requireAuth, requireAdmin, async (req, res) => {
+  const checkedName = validateDisplayName(req.body.name);
+  if (!checkedName.ok) {
+    return res.status(400).json({ ok: false, msg: checkedName.msg });
+  }
+
+  try {
+    const result = await db.query(
+      'UPDATE users SET name = $1, updated_at = now() WHERE id = $2 RETURNING id, name',
+      [checkedName.value, req.params.id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ ok: false, msg: 'Пользователь не найден' });
+    }
+
+    res.json({ ok: true, user: result.rows[0] });
+  } catch (e) {
+    console.error('PATCH /admin/users/:id/name:', e.message);
+    res.status(500).json({ ok: false, msg: 'Ошибка сервера' });
+  }
+});
+
+router.delete('/users/:id', requireAuth, requireAdmin, async (req, res) => {
+  if (req.params.id === req.user.id) {
+    return res.status(400).json({ ok: false, msg: 'Нельзя удалить самого себя' });
+  }
+
+  try {
+    const result = await db.query(
+      'DELETE FROM users WHERE id = $1 RETURNING id',
+      [req.params.id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ ok: false, msg: 'Пользователь не найден' });
+    }
+
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('DELETE /admin/users/:id:', e.message);
     res.status(500).json({ ok: false, msg: 'Ошибка сервера' });
   }
 });

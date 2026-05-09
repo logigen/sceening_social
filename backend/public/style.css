@@ -283,6 +283,12 @@ body {
 .field-group select:focus,
 .field-group textarea:focus { border-color: var(--green); }
 .upload-btn { flex-shrink: 0; align-self: flex-end; padding: 7px 20px; margin-top: 20px; }
+.upload-btn[disabled] {
+  opacity: 0.65;
+  cursor: wait;
+  background: var(--green-dark);
+  color: #fff;
+}
 .upload-meta {
   font-size: 11px;
   color: var(--text-dim);
@@ -369,6 +375,9 @@ body {
   color: var(--green);
   margin-top: 5px;
   font-weight: 700;
+}
+.progress-status.error {
+  color: #ff7f7f;
 }
 
 /* ===== ЦВЕТНЫЕ ПЛЕЙСХОЛДЕРЫ ===== */

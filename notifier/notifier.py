@@ -9,6 +9,11 @@ from psycopg2.extras import RealDictCursor
 
 
 PLACEHOLDER_PASSWORD_HASH = "$2b$12$KIXk7XOiG1PRQKmPIzABDOQk5Q.sADPiAb4C5OFJtyHd3DK9kGrhy"
+BANNED_PARTS = [
+    "хуй", "хуи", "хуе", "хую", "хер", "пизд", "еба", "ебл", "ебу", "еб",
+    "бля", "бляд", "сук", "муд", "гандон", "шлюх", "долбо", "уеб", "нах",
+    "fuck", "shit", "bitch", "dick", "cunt",
+]
 
 
 def load_env_file():
@@ -106,12 +111,31 @@ def format_display_name(telegram_user):
     return full_name or username or f"Telegram User {telegram_user['id']}"
 
 
+def normalize_text(value):
+    return "".join(ch for ch in str(value or "").lower().replace("ё", "е") if ch.isalnum())
+
+
+def contains_profanity(value):
+    normalized = normalize_text(value)
+    return any(part in normalized for part in BANNED_PARTS)
+
+
+def sanitize_display_name(value, fallback_label):
+    candidate = " ".join(str(value or "").strip().split())
+    if len(candidate) < 2 or len(candidate) > 50 or contains_profanity(candidate):
+        return fallback_label
+    return candidate
+
+
 def approve_login_code(conn, code, telegram_user, chat_id):
     tg_user_id = int(telegram_user["id"])
     username = telegram_user.get("username")
     first_name = telegram_user.get("first_name")
     last_name = telegram_user.get("last_name")
-    display_name = format_display_name(telegram_user)
+    display_name = sanitize_display_name(
+        format_display_name(telegram_user),
+        f"Пользователь {tg_user_id}",
+    )
 
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute(
