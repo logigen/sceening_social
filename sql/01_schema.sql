@@ -28,7 +28,7 @@ CREATE TABLE users (
 -- Индекс для быстрого поиска по email при входе
 CREATE INDEX idx_users_email ON users (email);
 
--- Сессии (отдельная таблица — 3НФ: session-данные не зависят от user-атрибутов)
+-- Сессии 
 CREATE TABLE sessions (
     id          UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -74,7 +74,7 @@ CREATE TABLE likes (
     video_id    UUID        NOT NULL REFERENCES videos(id)  ON DELETE CASCADE,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-    -- 3НФ: один пользователь — один лайк на видео
+
     UNIQUE (user_id, video_id)
 );
 
@@ -131,8 +131,8 @@ CREATE TRIGGER trg_videos_updated_at
     BEFORE UPDATE ON videos
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
---  ТРИГГЕР: автоматически обновлять views_count в videos
---           при добавлении записи в video_views
+--  ТРИГГЕР:
+
 
 CREATE OR REPLACE FUNCTION increment_views_count()
 RETURNS TRIGGER AS $$
