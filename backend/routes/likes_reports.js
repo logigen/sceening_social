@@ -74,6 +74,33 @@ reportsRouter.post('/:videoId', requireAuth, async (req, res) => {
   }
 
   try {
+    const videoResult = await db.query(
+      'SELECT id FROM videos WHERE id = $1',
+      [videoId]
+    );
+
+    if (!videoResult.rows.length) {
+      return res.status(404).json({ ok: false, msg: 'Видео не найдено' });
+    }
+
+    const reasonResult = await db.query(
+      'SELECT code FROM report_reasons WHERE code = $1',
+      [reason_code]
+    );
+
+    if (!reasonResult.rows.length) {
+      return res.status(400).json({ ok: false, msg: 'Неизвестная причина жалобы' });
+    }
+
+    const existingResult = await db.query(
+      'SELECT id FROM reports WHERE user_id = $1 AND video_id = $2 AND status = $3',
+      [req.user.id, videoId, 'pending']
+    );
+
+    if (existingResult.rows.length) {
+      return res.status(409).json({ ok: false, msg: 'Жалоба на это видео уже отправлена и ожидает проверки' });
+    }
+
     await db.query(
       `INSERT INTO reports (user_id, video_id, reason_code, comment)
        VALUES ($1, $2, $3, $4)`,
